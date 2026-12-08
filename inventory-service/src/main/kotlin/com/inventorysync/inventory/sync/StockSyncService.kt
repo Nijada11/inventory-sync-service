@@ -5,6 +5,7 @@ import com.inventorysync.inventory.catalog.WarehouseRepository
 import com.inventorysync.inventory.common.OptimisticRetry
 import com.inventorysync.inventory.deadletter.DeadLetterRepository
 import com.inventorysync.inventory.deadletter.DeadLetterSource
+import com.inventorysync.inventory.metrics.InventoryMetrics
 import com.inventorysync.inventory.stock.StockRepository
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
@@ -49,6 +50,7 @@ class StockSyncService(
     private val transactionTemplate: TransactionTemplate,
     private val retry: OptimisticRetry,
     private val objectMapper: ObjectMapper,
+    private val metrics: InventoryMetrics,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -57,6 +59,8 @@ class StockSyncService(
         val outcome = retry.run("Stock update ${event.eventId}") {
             transactionTemplate.execute { applyInTransaction(event) }
         }
+        // Recorded only after the commit, so a rolled-back attempt is never counted.
+        metrics.webhookEvent(outcome.name.lowercase())
         log.info("3PL event {} ({} {}={} at {}): {}", event.eventId, event.warehouseCode, event.sku, event.quantity, event.occurredAt, outcome)
         return outcome
     }

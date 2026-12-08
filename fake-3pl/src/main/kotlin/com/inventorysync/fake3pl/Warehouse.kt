@@ -15,6 +15,10 @@ data class StockUpdateEvent(
     val occurredAt: Instant,
 )
 
+/** Full stock list, used by the shop's nightly reconciliation. */
+data class StockList(val warehouseCode: String, val generatedAt: Instant, val items: List<StockItem>)
+data class StockItem(val sku: String, val quantity: Int)
+
 sealed interface OrderResult {
     data class Accepted(val event: StockUpdateEvent?) : OrderResult // event = null when it was a duplicate
     data class Rejected(val reason: String) : OrderResult
@@ -32,6 +36,13 @@ class Warehouse(private val properties: Fake3plProperties, private val clock: Cl
 
     @Synchronized
     fun snapshot(): Map<String, Int> = stock.toMap()
+
+    @Synchronized
+    fun stockList() = StockList(
+        warehouseCode = properties.warehouseCode,
+        generatedAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS),
+        items = stock.entries.sortedBy { it.key }.map { StockItem(it.key, it.value) },
+    )
 
     @Synchronized
     fun skus(): List<String> = stock.keys.toList()

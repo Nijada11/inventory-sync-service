@@ -2,6 +2,7 @@ package com.inventorysync.inventory.outbox
 
 import com.inventorysync.inventory.deadletter.DeadLetterRepository
 import com.inventorysync.inventory.deadletter.DeadLetterSource
+import com.inventorysync.inventory.metrics.InventoryMetrics
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.ConfigurationProperties
@@ -40,6 +41,7 @@ class OutboxDispatcher(
     private val client: ThreePlClient,
     private val transactionTemplate: TransactionTemplate,
     private val properties: OutboxProperties,
+    private val metrics: InventoryMetrics,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -61,6 +63,7 @@ class OutboxDispatcher(
         when (val result = client.send(message)) {
             DeliveryResult.Delivered -> {
                 outbox.delete(message.id)
+                metrics.outboxDelivery("delivered")
                 log.info("Delivered {} for {} (attempt {})", message.type, message.aggregateId, attempt)
             }
             is DeliveryResult.RetryableFailure ->
@@ -69,6 +72,7 @@ class OutboxDispatcher(
                 } else {
                     val wait = backoffFor(attempt, properties.baseBackoff, properties.maxBackoff)
                     outbox.scheduleRetry(message.id, attempt, Instant.now(clock).plus(wait), result.reason)
+                    metrics.outboxDelivery("retry")
                     log.warn("Delivery of {} for {} failed (attempt {}), retrying in {}: {}", message.type, message.aggregateId, attempt, wait, result.reason)
                 }
             is DeliveryResult.PermanentFailure ->
@@ -81,6 +85,7 @@ class OutboxDispatcher(
         // Insert + delete in the same transaction: the message is moved, never lost or duplicated.
         deadLetters.add(DeadLetterSource.OUTBOX, message.type.name, message.aggregateId, message.payloadJson, reason, attempts)
         outbox.delete(message.id)
+        metrics.outboxDelivery("dead_lettered")
         log.error("Moved {} for {} to dead letters: {}", message.type, message.aggregateId, reason)
     }
 }

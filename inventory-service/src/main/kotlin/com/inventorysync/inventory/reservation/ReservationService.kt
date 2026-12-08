@@ -1,7 +1,10 @@
 package com.inventorysync.inventory.reservation
 
+import com.inventorysync.inventory.common.ConcurrentUpdateException
+import com.inventorysync.inventory.common.InsufficientStockException
 import com.inventorysync.inventory.common.NotFoundException
 import com.inventorysync.inventory.common.OptimisticRetry
+import com.inventorysync.inventory.metrics.InventoryMetrics
 import com.inventorysync.inventory.outbox.OutboxMessageType
 import com.inventorysync.inventory.outbox.OutboxRepository
 import com.inventorysync.inventory.stock.StockId
@@ -30,6 +33,7 @@ class ReservationService(
     private val transactionTemplate: TransactionTemplate,
     private val retry: OptimisticRetry,
     private val outbox: OutboxRepository,
+    private val metrics: InventoryMetrics,
     private val clock: Clock,
 ) {
     /**
@@ -45,7 +49,21 @@ class ReservationService(
      */
     fun reserve(sku: String, warehouseCode: String, quantity: Int): ReservationView {
         val reservationId = UUID.randomUUID()
-        return retry.run("Reservation of $sku") {
+        val view = try {
+            reserveWithRetry(reservationId, sku, warehouseCode, quantity)
+        } catch (e: InsufficientStockException) {
+            metrics.reservation("insufficient_stock")
+            throw e
+        } catch (e: ConcurrentUpdateException) {
+            metrics.reservation("conflict")
+            throw e
+        }
+        metrics.reservation("reserved")
+        return view
+    }
+
+    private fun reserveWithRetry(reservationId: UUID, sku: String, warehouseCode: String, quantity: Int): ReservationView =
+        retry.run("Reservation of $sku") {
             inTransaction {
                 val stock = stockRepository.findBySkuAndWarehouseCode(sku, warehouseCode)
                     ?: throw NotFoundException("No stock of SKU '$sku' in warehouse '$warehouseCode'")
@@ -68,7 +86,6 @@ class ReservationService(
                 reservation.toView()
             }
         }
-    }
 
     /**
      * Cancel is idempotent: cancelling an already cancelled reservation returns it unchanged,

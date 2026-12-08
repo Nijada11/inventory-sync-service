@@ -8,3 +8,5 @@ inventory:
     # Tests call OutboxDispatcher.dispatchDue() themselves, so timing is deterministic.
     dispatcher-enabled: false
     max-attempts: 3
+  reconciliation:
+    cron: "-"

@@ -32,3 +32,17 @@ POST http://localhost:8081/admin/outage?seconds=60
 
 ### Bring it back immediately
 DELETE http://localhost:8081/admin/outage
+
+### --- Step 3: reconciliation and monitoring --------------------------------
+
+### Run the reconciliation now (normally nightly at 02:00 UTC)
+POST http://localhost:8080/admin/reconciliations
+
+### Latest reconciliation report
+GET http://localhost:8080/admin/reconciliations/latest
+
+### Create drift on purpose: the 3PL changes stock WITHOUT telling us. Then run the reconciliation.
+POST http://localhost:8081/admin/silent-adjust?sku=MUG-WHITE&delta=-5
+
+### Raw metrics, as Prometheus sees them
+GET http://localhost:8080/actuator/prometheus

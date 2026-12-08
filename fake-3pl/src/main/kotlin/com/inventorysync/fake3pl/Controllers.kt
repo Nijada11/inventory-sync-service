@@ -27,7 +27,7 @@ class OrderController(private val warehouse: Warehouse, private val sender: Webh
         respond(orderId, warehouse.cancelOrder(orderId))
 
     @GetMapping("/stock")
-    fun stock(): Map<String, Int> = warehouse.snapshot()
+    fun stock(): StockList = warehouse.stockList()
 
     private fun respond(orderId: UUID, result: OrderResult): ResponseEntity<Map<String, Any>> = when (result) {
         is OrderResult.Accepted -> {
@@ -42,7 +42,15 @@ class OrderController(private val warehouse: Warehouse, private val sender: Webh
 
 /** Lets you trigger an outage by hand during a demo: curl -X POST 'localhost:8081/admin/outage?seconds=60' */
 @RestController
-class AdminController(private val outage: Outage) {
+class AdminController(private val outage: Outage, private val warehouse: Warehouse) {
+
+    /** Changes stock WITHOUT sending a webhook (a miscount nobody reported). Reconciliation should catch it. */
+    @PostMapping("/admin/silent-adjust")
+    fun silentAdjust(@RequestParam sku: String, @RequestParam delta: Int): Map<String, Any> {
+        val event = warehouse.adjust(sku, delta)
+        return mapOf("sku" to sku, "quantity" to event.quantity, "webhookSent" to false)
+    }
+
     @PostMapping("/admin/outage")
     fun startOutage(@RequestParam(defaultValue = "30") seconds: Long): Map<String, Any> {
         outage.start(Duration.ofSeconds(seconds))

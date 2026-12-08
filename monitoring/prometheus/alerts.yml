@@ -1,0 +1,34 @@
+# Alert rules. Prometheus evaluates them continuously; firing alerts are visible at
+# http://localhost:9090/alerts and in Grafana (Alerting -> Alert rules). In production an
+# Alertmanager would route them to Slack / PagerDuty / e-mail.
+groups:
+  - name: inventory-sync
+    rules:
+      - alert: TooManyFailedEvents
+        # increase(...[5m]) = how much the counter grew in the last 5 minutes.
+        expr: sum(increase(inventory_failed_events_total[5m])) > 10
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 10 failed events in 5 minutes"
+          description: >-
+            {{ $value | printf "%.0f" }} failed events (failed 3PL deliveries or unprocessable webhooks) in the last 5 minutes.
+            Check whether the 3PL is reachable and look at the dead_letters table.
+
+      - alert: StockDifferencesFound
+        expr: inventory_reconciliation_differences > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Reconciliation found {{ $value }} stock difference(s) with the 3PL"
+          description: "See GET /admin/reconciliations/latest for the affected SKUs."
+
+      - alert: OutboxStuck
+        # "for": the condition must hold for 2 minutes before the alert fires (avoids noise from blips).
+        expr: inventory_outbox_oldest_age_seconds > 300
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Orders have been waiting more than 5 minutes to reach the 3PL"
+          description: "Oldest outbox message is {{ $value | humanizeDuration }} old. Is the 3PL down?"

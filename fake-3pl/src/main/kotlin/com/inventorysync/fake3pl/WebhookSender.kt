@@ -18,6 +18,7 @@ import java.util.concurrent.ThreadLocalRandom
  *  - DUPLICATES: some events are sent twice.
  *  - OUT OF ORDER: some events are held back for a few seconds, so newer events overtake them.
  *  - OUTAGES: while "down", nothing is sent (deliveries pile up and go out afterwards).
+ *  - LOST EVENTS: a few events are never sent at all. Only the nightly reconciliation notices.
  * Failed deliveries (e.g. inventory-service not running) are retried later, which is what real
  * partners do too, and which is another source of duplicates.
  */
@@ -44,6 +45,10 @@ class WebhookSender(
         val chaos = properties.chaos
         val random = ThreadLocalRandom.current()
         val now = Instant.now(clock)
+        if (random.nextDouble() < chaos.lostProbability) {
+            log.warn("CHAOS: LOST event {} {}={} (it will never be sent)", event.eventId, event.sku, event.quantity)
+            return
+        }
         val delayed = random.nextDouble() < chaos.outOfOrderProbability
         val sendAt = if (delayed) now.plusSeconds(random.nextLong(4, 10)) else now
         enqueue(Delivery(event, sendAt, attempt = 1, label = if (delayed) "DELAYED (will arrive out of order)" else "normal"))

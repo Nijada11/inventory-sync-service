@@ -15,6 +15,10 @@ class ThreePlStub {
     private val plannedStatuses = ConcurrentLinkedQueue<Int>()
     val requests = ConcurrentLinkedQueue<Request>()
 
+    /** Body returned for GET /stock (the full stock list used by reconciliation). */
+    @Volatile
+    var stockListJson: String = """{"warehouseCode":"none","generatedAt":"2026-01-01T00:00:00Z","items":[]}"""
+
     val baseUrl: String get() = "http://127.0.0.1:${server.address.port}"
 
     init {
@@ -26,7 +30,8 @@ class ThreePlStub {
                 idempotencyKey = exchange.requestHeaders.getFirst("Idempotency-Key"),
             )
             val status = plannedStatuses.poll() ?: 200
-            val body = """{"status":$status}""".toByteArray()
+            val isStockList = exchange.requestMethod == "GET" && exchange.requestURI.path == "/stock"
+            val body = (if (isStockList && status == 200) stockListJson else """{"status":$status}""").toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, body.size.toLong())
             exchange.responseBody.use { it.write(body) }

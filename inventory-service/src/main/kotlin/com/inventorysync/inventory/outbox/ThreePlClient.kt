@@ -10,6 +10,12 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
 import java.net.http.HttpClient
 import java.time.Duration
+import java.time.Instant
+
+/** The 3PL's full stock list for one warehouse, as of [generatedAt] (the 3PL's clock). */
+data class ThreePlStockList(val warehouseCode: String, val generatedAt: Instant, val items: List<Item>) {
+    data class Item(val sku: String, val quantity: Int)
+}
 
 @ConfigurationProperties("inventory.three-pl")
 data class ThreePlProperties(
@@ -71,4 +77,9 @@ class ThreePlClient(properties: ThreePlProperties) {
             DeliveryResult.RetryableFailure("I/O error: ${e.message}")
         }
     }
+
+    /** Throws on any failure: the reconciliation job records the run as FAILED. */
+    fun fetchStockList(): ThreePlStockList =
+        restClient.get().uri("/stock").retrieve().body(ThreePlStockList::class.java)
+            ?: error("3PL returned an empty stock list")
 }

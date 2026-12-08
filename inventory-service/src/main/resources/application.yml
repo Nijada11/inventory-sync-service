@@ -34,9 +34,15 @@ inventory:
     # Wait before retry n is base * 2^(n-1), capped at max: 2s, 4s, 8s, 16s, 32s ...
     base-backoff: 2s
     max-backoff: 5m
+  reconciliation:
+    # Every night at 02:00 UTC (second minute hour day month weekday). "-" disables the schedule.
+    cron: ${RECONCILIATION_CRON:0 0 2 * * *}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}   # added to every metric, useful when many services share one Prometheus

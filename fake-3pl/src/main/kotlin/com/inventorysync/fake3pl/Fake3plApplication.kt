@@ -22,6 +22,7 @@ data class Fake3plProperties(
     data class Chaos(
         val duplicateProbability: Double = 0.0,
         val outOfOrderProbability: Double = 0.0,
+        val lostProbability: Double = 0.0,
         val outageProbability: Double = 0.0,
         val outageDuration: Duration = Duration.ofSeconds(20),
     )

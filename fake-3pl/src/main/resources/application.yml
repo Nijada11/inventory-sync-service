@@ -23,6 +23,7 @@ fake3pl:
   chaos:
     duplicate-probability: 0.2      # send an event a second time, a few seconds later
     out-of-order-probability: 0.2   # hold an event back so newer ones overtake it
+    lost-probability: 0.05          # never send an event at all -> drift that only reconciliation finds
     outage-probability: 0.03        # per activity tick: chance that the 3PL "goes down"
     outage-duration: 20s
 
