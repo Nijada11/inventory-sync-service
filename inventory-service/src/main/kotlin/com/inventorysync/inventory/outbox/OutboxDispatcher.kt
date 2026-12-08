@@ -18,7 +18,7 @@ import java.util.concurrent.ThreadLocalRandom
 data class OutboxProperties(
     val dispatcherEnabled: Boolean = true,
     val pollIntervalMs: Long = 1000,
-    val maxAttempts: Int = 6,
+    val maxAttempts: Int = 10,
     val baseBackoff: Duration = Duration.ofSeconds(2),
     val maxBackoff: Duration = Duration.ofMinutes(5),
 )

@@ -30,7 +30,8 @@ inventory:
     dispatcher-enabled: true
     poll-interval-ms: 1000
     # After this many failed attempts a message is moved to the dead_letters table.
-    max-attempts: 6
+    # 10 attempts = 2+4+8+...+256s, then 5 min = about 13.5 minutes of tolerated 3PL downtime.
+    max-attempts: 10
     # Wait before retry n is base * 2^(n-1), capped at max: 2s, 4s, 8s, 16s, 32s ...
     base-backoff: 2s
     max-backoff: 5m
