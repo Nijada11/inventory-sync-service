@@ -31,6 +31,10 @@ class Warehouse(
     @Column(nullable = false)
     var name: String,
 
+    /** True if the warehouse is run by the external partner (3PL): reservations there are forwarded to it. */
+    @Column(nullable = false)
+    val external: Boolean = false,
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null,

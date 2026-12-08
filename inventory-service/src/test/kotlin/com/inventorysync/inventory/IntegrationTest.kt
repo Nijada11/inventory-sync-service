@@ -6,6 +6,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
 import java.util.UUID
 
 /**
@@ -15,6 +17,9 @@ import java.util.UUID
  *
  * Each test creates its own uniquely named products, so tests never interfere with each other
  * and we don't need to clean the database between tests.
+ *
+ * The fake 3PL HTTP server is started once here (not per test class): if test classes used
+ * different properties, Spring would build a second context and a second Postgres container.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -22,11 +27,24 @@ import java.util.UUID
 @Import(TestcontainersConfiguration::class)
 abstract class IntegrationTest {
 
+    companion object {
+        val threePl = ThreePlStub()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun threePlProperties(registry: DynamicPropertyRegistry) {
+            registry.add("inventory.three-pl.base-url") { threePl.baseUrl }
+        }
+    }
+
     @Autowired
     protected lateinit var jdbc: JdbcTemplate
 
-    /** Creates a product with [quantity] units in a fresh warehouse and returns (sku, warehouseCode). */
-    protected fun givenStock(quantity: Int): Pair<String, String> {
+    /**
+     * Creates a product with [quantity] units in a fresh warehouse and returns (sku, warehouseCode).
+     * [external] = true makes it a 3PL warehouse (reservations there go through the outbox).
+     */
+    protected fun givenStock(quantity: Int, external: Boolean = false): Pair<String, String> {
         val suffix = UUID.randomUUID().toString().take(8)
         val sku = "SKU-$suffix"
         val warehouseCode = "WH-$suffix"
@@ -34,7 +52,8 @@ abstract class IntegrationTest {
             "insert into products (sku, name) values (?, ?) returning id", Long::class.java, sku, "Test product $suffix",
         )
         val warehouseId = jdbc.queryForObject(
-            "insert into warehouses (code, name) values (?, ?) returning id", Long::class.java, warehouseCode, "Test warehouse",
+            "insert into warehouses (code, name, external) values (?, ?, ?) returning id",
+            Long::class.java, warehouseCode, "Test warehouse", external,
         )
         jdbc.update("insert into stock (product_id, warehouse_id, quantity) values (?, ?, ?)", productId, warehouseId, quantity)
         return sku to warehouseCode
@@ -54,4 +73,16 @@ abstract class IntegrationTest {
         "select count(*) from reservations r join products p on p.id = r.product_id where p.sku = ?",
         Int::class.java, sku,
     )!!
+
+    protected fun givenProductOnly(): String {
+        val sku = "SKU-" + UUID.randomUUID().toString().take(8)
+        jdbc.update("insert into products (sku, name) values (?, ?)", sku, "Test product")
+        return sku
+    }
+
+    protected fun givenExternalWarehouse(): String {
+        val code = "3PL-" + UUID.randomUUID().toString().take(8)
+        jdbc.update("insert into warehouses (code, name, external) values (?, ?, true)", code, "Test 3PL")
+        return code
+    }
 }

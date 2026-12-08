@@ -14,6 +14,7 @@ import jakarta.persistence.MapsId
 import jakarta.persistence.Table
 import jakarta.persistence.Version
 import java.io.Serializable
+import java.time.Instant
 
 /** Composite primary key: one stock row per (product, warehouse). */
 @Embeddable
@@ -55,6 +56,11 @@ class Stock(
     var version: Long = 0
         protected set
 
+    /** occurredAt of the newest 3PL snapshot applied to this row. */
+    @Column(name = "last_synced_at")
+    var lastSyncedAt: Instant? = null
+        protected set
+
     /** The business rule lives in the entity: stock can never go below zero. */
     fun reserve(units: Int) {
         require(units > 0) { "units must be positive" }
@@ -65,5 +71,19 @@ class Stock(
     fun release(units: Int) {
         require(units > 0) { "units must be positive" }
         quantity += units
+    }
+
+    /**
+     * Applies an absolute stock level reported by the 3PL, unless we already applied a newer one.
+     * Returns false for an out-of-order (stale) snapshot. Because snapshots are absolute values,
+     * skipping an old one loses nothing: the newer one we already have contains the latest truth.
+     */
+    fun applySnapshot(newQuantity: Int, occurredAt: Instant): Boolean {
+        require(newQuantity >= 0) { "quantity must not be negative" }
+        val last = lastSyncedAt
+        if (last != null && !occurredAt.isAfter(last)) return false
+        quantity = newQuantity
+        lastSyncedAt = occurredAt
+        return true
     }
 }

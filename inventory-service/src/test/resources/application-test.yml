@@ -2,3 +2,9 @@ spring:
   flyway:
     # Tests create their own data, so don't load the demo seed.
     locations: classpath:db/migration
+
+inventory:
+  outbox:
+    # Tests call OutboxDispatcher.dispatchDue() themselves, so timing is deterministic.
+    dispatcher-enabled: false
+    max-attempts: 3

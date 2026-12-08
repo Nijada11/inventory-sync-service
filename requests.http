@@ -15,3 +15,20 @@ Content-Type: application/json
 
 ### Cancel (replace the id with the one from the first reservation)
 POST http://localhost:8080/reservations/REPLACE-WITH-ID/cancel
+
+### --- Step 2: the 3PL side ------------------------------------------------
+
+### What the fake 3PL thinks it has
+GET http://localhost:8081/stock
+
+### Simulate a webhook by hand (send it twice: the second answer is DUPLICATE)
+POST http://localhost:8080/webhooks/3pl/stock
+Content-Type: application/json
+
+{ "eventId": "11111111-1111-1111-1111-111111111111", "sku": "MUG-WHITE", "warehouseCode": "3PL-01", "quantity": 55, "occurredAt": "2030-01-01T10:00:00Z" }
+
+### Take the 3PL down for 60 seconds, then reserve in 3PL-01 and watch the retries in the logs
+POST http://localhost:8081/admin/outage?seconds=60
+
+### Bring it back immediately
+DELETE http://localhost:8081/admin/outage

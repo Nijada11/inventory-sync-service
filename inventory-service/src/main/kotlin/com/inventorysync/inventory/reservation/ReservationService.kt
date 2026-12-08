@@ -1,6 +1,9 @@
 package com.inventorysync.inventory.reservation
 
 import com.inventorysync.inventory.common.NotFoundException
+import com.inventorysync.inventory.common.OptimisticRetry
+import com.inventorysync.inventory.outbox.OutboxMessageType
+import com.inventorysync.inventory.outbox.OutboxRepository
 import com.inventorysync.inventory.stock.StockId
 import com.inventorysync.inventory.stock.StockRepository
 import org.springframework.stereotype.Service
@@ -26,6 +29,7 @@ class ReservationService(
     private val reservationRepository: ReservationRepository,
     private val transactionTemplate: TransactionTemplate,
     private val retry: OptimisticRetry,
+    private val outbox: OutboxRepository,
     private val clock: Clock,
 ) {
     /**
@@ -35,6 +39,9 @@ class ReservationService(
      *  3. insert the reservation
      *  4. commit -> Hibernate runs "update stock ... where ... and version = ?"
      *     -> if 0 rows were updated, someone else was faster: retry from step 1.
+     *
+     * If the stock is in the 3PL's warehouse we also write an "ORDER_PLACED" outbox message in the
+     * SAME transaction. Either both the reservation and the message are saved, or neither is.
      */
     fun reserve(sku: String, warehouseCode: String, quantity: Int): ReservationView {
         val reservationId = UUID.randomUUID()
@@ -50,7 +57,15 @@ class ReservationService(
                     quantity = quantity,
                     createdAt = Instant.now(clock),
                 )
-                reservationRepository.save(reservation).toView()
+                reservationRepository.save(reservation)
+                if (stock.warehouse.external) {
+                    outbox.enqueue(
+                        OutboxMessageType.ORDER_PLACED,
+                        aggregateId = reservationId,
+                        payload = mapOf("orderId" to reservationId, "sku" to sku, "quantity" to quantity),
+                    )
+                }
+                reservation.toView()
             }
         }
     }
@@ -70,6 +85,9 @@ class ReservationService(
                 }
                 reservation.cancel(Instant.now(clock))
                 stock.release(reservation.quantity)
+                if (reservation.warehouse.external) {
+                    outbox.enqueue(OutboxMessageType.ORDER_CANCELLED, aggregateId = id, payload = mapOf("orderId" to id))
+                }
             }
             reservation.toView()
         }

@@ -18,16 +18,30 @@ services:
   inventory-service:
     build:
       context: .
-      dockerfile: inventory-service/Dockerfile
+      args:
+        SERVICE: inventory-service
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/inventory
       DB_USER: inventory
       DB_PASSWORD: inventory
+      THREE_PL_BASE_URL: http://fake-3pl:8081
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy   # wait until Postgres accepts connections, not just "started"
+
+  # The misbehaving warehouse partner. It does NOT wait for inventory-service on purpose:
+  # if the shop is not up yet, its webhooks fail and are retried, just like with a real partner.
+  fake-3pl:
+    build:
+      context: .
+      args:
+        SERVICE: fake-3pl
+    environment:
+      INVENTORY_WEBHOOK_URL: http://inventory-service:8080/webhooks/3pl/stock
+    ports:
+      - "8081:8081"
 
 volumes:
   postgres-data:

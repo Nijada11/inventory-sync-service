@@ -18,10 +18,22 @@ spring:
       enabled: true
 
 inventory:
-  reservations:
-    # How often we retry a reservation when another request changed the same stock row first.
+  optimistic-retry:
+    # How often we retry when another request changed the same stock row first.
     max-attempts: 5
     base-backoff-ms: 10
+  three-pl:
+    base-url: ${THREE_PL_BASE_URL:http://localhost:8081}
+    connect-timeout: 1s
+    read-timeout: 2s
+  outbox:
+    dispatcher-enabled: true
+    poll-interval-ms: 1000
+    # After this many failed attempts a message is moved to the dead_letters table.
+    max-attempts: 6
+    # Wait before retry n is base * 2^(n-1), capped at max: 2s, 4s, 8s, 16s, 32s ...
+    base-backoff: 2s
+    max-backoff: 5m
 
 management:
   endpoints:

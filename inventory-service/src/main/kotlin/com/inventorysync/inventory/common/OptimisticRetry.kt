@@ -1,14 +1,13 @@
-package com.inventorysync.inventory.reservation
+package com.inventorysync.inventory.common
 
-import com.inventorysync.inventory.common.ConcurrentUpdateException
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.stereotype.Component
 import java.util.concurrent.ThreadLocalRandom
 
-@ConfigurationProperties("inventory.reservations")
-data class ReservationProperties(
+@ConfigurationProperties("inventory.optimistic-retry")
+data class OptimisticRetryProperties(
     val maxAttempts: Int = 5,
     val baseBackoffMs: Long = 10,
 )
@@ -23,7 +22,7 @@ data class ReservationProperties(
  * holds stale data, so retrying inside the same transaction would fail again forever.
  */
 @Component
-class OptimisticRetry(private val properties: ReservationProperties) {
+class OptimisticRetry(private val properties: OptimisticRetryProperties) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun <T> run(operation: String, block: () -> T): T {

@@ -20,3 +20,5 @@ from (values ('TSHIRT-BLK-M', 'SHOP-01', 25),
          join products p on p.sku = s.sku
          join warehouses w on w.code = s.warehouse_code
 on conflict (product_id, warehouse_id) do nothing;
+
+update warehouses set external = true where code = '3PL-01';

@@ -1,0 +1,33 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: fake-3pl
+
+fake3pl:
+  warehouse-code: 3PL-01
+  webhook-url: ${INVENTORY_WEBHOOK_URL:http://localhost:8080/webhooks/3pl/stock}
+  # Same numbers as the inventory-service demo data, so both sides start in sync.
+  initial-stock:
+    - sku: TSHIRT-BLK-M
+      quantity: 100
+    - sku: MUG-WHITE
+      quantity: 40
+    - sku: SNEAKER-42
+      quantity: 1
+  simulation:
+    enabled: true
+    # How often something happens in the warehouse (goods received, damaged item, stock count).
+    activity-interval-ms: 3000
+  chaos:
+    duplicate-probability: 0.2      # send an event a second time, a few seconds later
+    out-of-order-probability: 0.2   # hold an event back so newer ones overtake it
+    outage-probability: 0.03        # per activity tick: chance that the 3PL "goes down"
+    outage-duration: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
