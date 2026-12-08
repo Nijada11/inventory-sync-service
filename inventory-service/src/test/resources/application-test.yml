@@ -1,0 +1,4 @@
+spring:
+  flyway:
+    # Tests create their own data, so don't load the demo seed.
+    locations: classpath:db/migration

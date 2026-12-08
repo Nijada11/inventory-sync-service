@@ -1,0 +1,17 @@
+### Stock of a product (demo data is loaded on startup)
+GET http://localhost:8080/stock/SNEAKER-42
+
+### Reserve the last sneaker
+POST http://localhost:8080/reservations
+Content-Type: application/json
+
+{ "sku": "SNEAKER-42", "warehouseCode": "3PL-01", "quantity": 1 }
+
+### Try again: 409 Insufficient stock
+POST http://localhost:8080/reservations
+Content-Type: application/json
+
+{ "sku": "SNEAKER-42", "warehouseCode": "3PL-01", "quantity": 1 }
+
+### Cancel (replace the id with the one from the first reservation)
+POST http://localhost:8080/reservations/REPLACE-WITH-ID/cancel

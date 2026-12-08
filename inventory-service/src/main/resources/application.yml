@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: inventory-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/inventory}
+    username: ${DB_USER:inventory}
+    password: ${DB_PASSWORD:inventory}
+  jpa:
+    # Don't keep a DB session open during HTTP rendering; all DB work happens in explicit transactions.
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema. Hibernate only checks that entities match it.
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+  mvc:
+    problemdetails:
+      enabled: true
+
+inventory:
+  reservations:
+    # How often we retry a reservation when another request changed the same stock row first.
+    max-attempts: 5
+    base-backoff-ms: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
